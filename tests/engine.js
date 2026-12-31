@@ -225,6 +225,101 @@
     eq(bad, 0, 'niezmienniki w ' + moves + ' losowych ruchach (tasowań: ' + shuffles + ', końców: ' + overs + ')');
   }
 
+  // --- wyzwania ---
+  {
+    const C = E.CHALLENGES;
+    eq(C.length, 30, '30 wyzwań');
+    let badDef = 0;
+    C.forEach((d, k) => {
+      if (!(d.moves >= 10 && d.moves <= 40)) badDef++;
+      if (!(d.stars[0] > 0 && d.stars[1] > d.stars[0])) badDef++;
+      if (!d.goals.length || (d.colors !== 6 && d.colors !== 7)) badDef++;
+      if (d.goals.some((g) => g.t === 'ice') !== !!d.ice) badDef++;
+      if (d.ice && (d.ice.length !== 8 || d.ice.some((r) => !/^[.12]{8}$/.test(r)))) badDef++;
+      if (d.goals.some((g) => g.t === 'color' && !(g.c >= 0 && g.c < d.colors))) badDef++;
+    });
+    eq(badDef, 0, 'definicje wyzwań poprawne');
+
+    const s = E.newGame({ mode: 'goals', level: 3, seed: 5 });
+    eq([s.mode, s.level, s.movesLeft, s.maxMoves, s.n], ['goals', 3, C[3].moves, C[3].moves, C[3].colors], 'nowe wyzwanie: tryb, poziom, ruchy, kolory');
+    eq([s.goals[0].t, s.goals[0].n, s.goals[0].got], ['ice', 8, 0], 'cel lodu liczy pola lodu');
+    ok(E.findGroups(s.cells).length === 0 && E.hasMove(s), 'plansza wyzwania bez trójek i z ruchem');
+    eq(E.newGame({ mode: 'goals', level: 99, seed: 1 }).level, 29, 'numer poziomu przycięty do zakresu');
+  }
+  /** Plansza testowa wyzwania: tło jak board(), cele i lód z def. */
+  function gboard(def, put) {
+    const g = E.newGame({ mode: 'goals', def, seed: 1, colors: 7 });
+    const b = board(put);
+    g.cells = b.cells; g.nextId = b.nextId; g.n = 7;
+    return g;
+  }
+  {
+    // trójka rubinów w dolnym wierszu: zamiana (2,7)↔(3,7)
+    const put = { '0,7': '0', '1,7': '0', '3,7': '0' };
+    const s = gboard({ moves: 5, goals: [{ t: 'color', c: 0, n: 3 }], stars: [500, 900] }, put);
+    const r = E.swap(s, at(2, 7), at(3, 7));
+    ok(r.ok, 'ruch w wyzwaniu');
+    eq([s.won, s.over, s.movesLeft, s.bonus], [true, true, 4, 4 * E.MOVE_BONUS], 'cel spełniony: wygrana, premia za 4 ruchy');
+    eq(r.steps[r.steps.length - 1], { over: true, won: true, bonus: 400, movesLeft: 4 }, 'ostatni krok: wygrana');
+    eq(r.steps[0].goals, [3], 'krok niesie postęp celów');
+    ok(s.score >= 30 + 400, 'premia doliczona do wyniku');
+    eq(E.starsFor(s), s.score >= 900 ? 3 : s.score >= 500 ? 2 : 1, 'gwiazdki według progów');
+    eq(E.canSwap(s, at(0, 0), at(1, 0)), false, 'po wygranej nie ma ruchów');
+  }
+  {
+    const put = { '0,7': '0', '1,7': '0', '3,7': '0' };
+    const s = gboard({ moves: 1, goals: [{ t: 'color', c: 0, n: 60 }], stars: [500, 900] }, put);
+    const r = E.swap(s, at(2, 7), at(3, 7));
+    eq([s.won, s.over, s.movesLeft, E.starsFor(s)], [false, true, 0, 0], 'koniec ruchów bez celu: przegrana, 0 gwiazdek');
+    eq(r.steps[r.steps.length - 1], { over: true, won: false }, 'ostatni krok: przegrana');
+  }
+  {
+    // gruby lód pod trójką: jedno uderzenie zdejmuje warstwę
+    const ice = ['........', '........', '........', '........', '........', '........', '........', '2221....'];
+    const put = { '0,7': '0', '1,7': '0', '3,7': '0' };
+    const s = gboard({ moves: 9, goals: [{ t: 'ice' }], ice, stars: [500, 900] }, put);
+    eq(s.goals[0].n, 7, 'cel lodu = suma warstw');
+    const r = E.swap(s, at(2, 7), at(3, 7));
+    eq(s.ice.slice(56, 60), [1, 1, 1, 1], 'po trójce gruby lód cieńszy, lód pod (3,7) nietknięty');
+    eq(r.steps[0].ice.map((q) => q.i).sort((a, b) => a - b), [56, 57, 58], 'krok podaje skruszone pola');
+    eq(s.goals[0].got, 3, 'postęp lodu');
+    ok(!s.over && s.movesLeft === 8, 'gra trwa');
+  }
+  {
+    // cel: kamień liniowy (4 w poziomie)
+    const put = { '0,7': '0', '1,7': '0', '3,7': '0', '2,6': '0' };
+    const s = gboard({ moves: 9, goals: [{ t: 'line', n: 1 }], stars: [500, 900] }, put);
+    E.swap(s, at(2, 6), at(2, 7));
+    eq([s.made.row, s.goals[0].got, s.won], [1, 1, true], 'kamień liniowy liczy się do celu');
+  }
+  {
+    // podpowiedź woli ruch, który kruszy lód
+    const ice = ['........', '........', '........', '........', '........', '........', '........', '111.....'];
+    const put = { '0,7': '0', '1,7': '0', '3,7': '0', '5,0': '1', '6,0': '1', '4,1': '1' };
+    const s = gboard({ moves: 9, goals: [{ t: 'ice' }], ice, stars: [500, 900] }, put);
+    eq(E.hint(s), [at(2, 7), at(3, 7)], 'podpowiedź celuje w lód');
+  }
+  {
+    // każde wyzwanie da się rozegrać do końca bez błędów
+    let bad = 0, wins = 0;
+    E.CHALLENGES.forEach((d, k) => {
+      const s = E.newGame({ mode: 'goals', level: k, seed: 77 + k });
+      let n = 0;
+      while (!s.over && n++ < 60) {
+        const m = E.hint(s);
+        if (!m) { bad++; break; }
+        const r = E.swap(s, m[0], m[1]);
+        if (!r.ok || !full(s) || !unique(s)) bad++;
+        if (!s.over && !E.hasMove(s)) bad++;
+      }
+      if (!s.over || s.moves > d.moves || s.movesLeft < 0) bad++;
+      if (s.won) { wins++; if (!E.goalsDone(s) || s.score < s.bonus) bad++; }
+      if (JSON.stringify(E.clone(s)) !== JSON.stringify(s)) bad++;
+    });
+    eq(bad, 0, 'wszystkie wyzwania rozegrane podpowiedziami (wygranych: ' + wins + '/30)');
+    ok(wins >= 15, 'podpowiedzi wygrywają większość wyzwań');
+  }
+
   print((failed ? '❌ ' : '✅ ') + 'Diamenciki: ' + passed + ' testów zaliczonych, ' + failed + ' nieudanych');
   if (failed) throw new Error('Testy nieudane');
 })();

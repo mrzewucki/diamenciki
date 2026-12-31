@@ -35,6 +35,8 @@
     const texts = [];    // napisy punktów
     let hintPair = null, sel = -1, locked = false, raf = 0, alive = true, speed = 1;
     let banner = null;
+    let ice = null;      // warstwy lodu na polach (wyzwania)
+    const cracks = [];   // pękający lód
 
     function layout(cssPx) {
       dpr = Math.min(G.devicePixelRatio || 1, 3);
@@ -45,7 +47,8 @@
       canvas.width = canvas.height = Math.round(cssPx * dpr);
     }
 
-    function set(cells) {
+    function set(cells, iceArr) {
+      ice = iceArr ? iceArr.slice() : null;
       sprites.clear();
       cells.forEach((g, i) => { if (g) sprites.set(g.id, { c: g.c, s: g.s, x: i % W, y: (i / W) | 0, sc: 1, a: 1 }); });
     }
@@ -114,7 +117,10 @@
         await tween(180, (t) => sprites.forEach((s) => { s.sc = 0.65 + 0.35 * t; }), easeOut);
         return;
       }
-      if (st.over) return;
+      if (st.over) {
+        if (st.won) setBanner(st.movesLeft ? 'Brawo! +' + st.bonus : 'Brawo!', 1400);
+        return;
+      }
       // efekty specjalne
       const now = performance.now();
       for (const e of st.effects) fx.push(Object.assign({ t0: now, ms: e.k === 'color' ? 520 : 420, targets: e.k === 'color' ? st.clear.filter((p) => p.c === e.c).map((p) => p.i) : null }, e));
@@ -136,6 +142,11 @@
       if (st.cascade >= 3) setBanner(st.cascade >= 5 ? 'Niesamowite! ×' + st.cascade : 'Kaskada ×' + st.cascade, 900);
       await tween(200, (t) => gone.forEach((s) => { s.sc = 1 + 0.25 * t - 1.25 * t * t; s.a = 1 - t; }), easeIn);
       st.clear.forEach((p) => sprites.delete(p.id));
+      if (st.ice && ice) {
+        const t0 = performance.now();
+        for (const q of st.ice) { ice[q.i] = q.v; cracks.push({ i: q.i, t0, v: q.v }); }
+      }
+      if (opts.onStep) opts.onStep(st);
       // nowe kamienie specjalne
       for (const k of st.create) sprites.set(k.id, { c: k.c, s: k.s, x: k.i % W, y: (k.i / W) | 0, sc: 0.2, a: 1, glow: 1 });
       if (st.create.length) {
@@ -211,6 +222,7 @@
           ctx.fillRect(x * c, y * c, c, c);
         }
       }
+      if (ice) drawIce(now, c);
       // zaznaczenie
       if (sel >= 0) {
         const x = sel % W, y = (sel / W) | 0;
@@ -283,6 +295,61 @@
           ctx.fillText(banner.text, 0, 0);
           ctx.restore();
         }
+      }
+    }
+
+    function iceShape(x, y, c, pad) {
+      const r = c * 0.14;
+      const x0 = x * c + pad, y0 = y * c + pad, w = c - 2 * pad;
+      ctx.beginPath();
+      ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + w, r); ctx.arcTo(x0 + w, y0 + w, x0, y0 + w, r);
+      ctx.arcTo(x0, y0 + w, x0, y0, r); ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath();
+    }
+
+    function drawIce(now, c) {
+      for (let i = 0; i < W * H; i++) {
+        const v = ice[i];
+        if (!v) continue;
+        const x = i % W, y = (i / W) | 0;
+        ctx.save();
+        iceShape(x, y, c, c * 0.03);
+        const g = ctx.createLinearGradient(x * c, y * c, (x + 1) * c, (y + 1) * c);
+        g.addColorStop(0, v > 1 ? 'rgba(200,235,255,0.62)' : 'rgba(190,230,255,0.38)');
+        g.addColorStop(1, v > 1 ? 'rgba(120,180,240,0.55)' : 'rgba(120,180,240,0.24)');
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.lineWidth = c * (v > 1 ? 0.07 : 0.045);
+        ctx.strokeStyle = 'rgba(235,248,255,' + (v > 1 ? 0.95 : 0.7) + ')';
+        ctx.stroke();
+        // połysk
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = c * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(x * c + c * 0.12, y * c + c * 0.42); ctx.lineTo(x * c + c * 0.42, y * c + c * 0.12);
+        if (v > 1) { ctx.moveTo(x * c + c * 0.58, y * c + c * 0.9); ctx.lineTo(x * c + c * 0.9, y * c + c * 0.58); }
+        ctx.stroke();
+        ctx.restore();
+      }
+      // odłamki skruszonego lodu
+      for (let k = cracks.length - 1; k >= 0; k--) {
+        const q = cracks[k];
+        const t = (now - q.t0) / 450;
+        if (t >= 1) { cracks.splice(k, 1); continue; }
+        const x = q.i % W, y = (q.i / W) | 0;
+        ctx.save();
+        ctx.globalAlpha = 1 - t;
+        ctx.strokeStyle = 'rgba(235,248,255,1)';
+        ctx.lineWidth = c * 0.05;
+        const cx = (x + 0.5) * c, cy = (y + 0.5) * c, r = c * (0.3 + 0.4 * t);
+        ctx.beginPath();
+        for (let a = 0; a < 6; a++) {
+          const an = a * Math.PI / 3 + 0.4;
+          ctx.moveTo(cx + Math.cos(an) * r * 0.5, cy + Math.sin(an) * r * 0.5);
+          ctx.lineTo(cx + Math.cos(an) * r, cy + Math.sin(an) * r);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
@@ -434,6 +501,7 @@
         tweens.splice(0).forEach((t) => t.res());
       },
       _sprites: sprites,
+      _ice: () => ice,
     };
   }
 

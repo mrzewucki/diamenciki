@@ -216,3 +216,48 @@ table.lv td:first-child, table.lv th:first-child { text-align: left; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- wyzwania ---------- */
+.stars { display: inline-flex; gap: 1px; color: rgba(255, 255, 255, 0.22); font-style: normal; }
+.stars i { font-style: normal; }
+.stars i.on { color: var(--gold); text-shadow: 0 0 6px rgba(255, 210, 90, 0.6); }
+.stars.mini { font-size: 11px; letter-spacing: -1px; }
+.stars.big { font-size: 46px; gap: 6px; margin: 2px 0 4px; justify-content: center; display: flex; }
+.stars.big i.on { animation: starpop 0.5s backwards; }
+.stars.big i:nth-child(2) { animation-delay: 0.25s; }
+.stars.big i:nth-child(3) { animation-delay: 0.5s; }
+@keyframes starpop { from { transform: scale(0.2) rotate(-30deg); opacity: 0; } 70% { transform: scale(1.25); } }
+
+.lvgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.lvt { aspect-ratio: 1; border-radius: 12px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: var(--paper); }
+.lvt b { font-size: 17px; line-height: 1; }
+.lvt.won { background: rgba(255, 210, 90, 0.12); }
+.lvt.on { background: var(--paper); color: var(--ink); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+.lvt.on .stars { color: rgba(0, 0, 0, 0.2); }
+.lvt.on .stars i.on { color: #d79a10; text-shadow: none; }
+.lvt.lock { opacity: 0.4; }
+.lvt.lock b { font-size: 13px; }
+
+.goal-list { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.goal-list li { display: flex; align-items: center; gap: 10px; background: rgba(0, 0, 0, 0.2); border-radius: 10px; padding: 6px 10px; font-weight: 600; }
+.goal-list .ig, .goal-list .gi { width: 30px; height: 30px; flex: none; }
+.gi { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; font-size: 20px; vertical-align: middle; }
+.ice-ic { border-radius: 6px; border: 2px solid rgba(235, 248, 255, 0.9); background: linear-gradient(135deg, rgba(200, 235, 255, 0.75), rgba(120, 180, 240, 0.55)); box-sizing: border-box; }
+.rules li .gi { position: absolute; left: 4px; top: 0; }
+.rules ul li:has(.gi) { position: relative; padding-left: 40px; }
+.rules ul li:has(.gi)::before { content: none !important; }
+
+.goals { display: flex; justify-content: center; gap: 6px; padding: 0 12px 6px; }
+.goal { display: flex; align-items: center; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 3px 10px 3px 5px; }
+.goal .ig, .goal .gi { width: 28px; height: 28px; }
+.goal b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 18px; text-align: center; }
+.goal.done { border-color: rgba(120, 230, 140, 0.6); }
+.goal.done b { color: #7be38c; }
+.goal.bump { animation: bump 0.3s; }
+@keyframes bump { 50% { transform: scale(1.15); } }
+.sumup li .ig, .sumup li .gi { width: 22px; height: 22px; vertical-align: middle; margin-right: 4px; }
+.li .who b .ig, .li .who b .gi { width: 22px; height: 22px; margin-right: 2px; vertical-align: middle; }
+.li.locked { opacity: 0.45; }
+.li .sc .stars { display: flex; justify-content: flex-end; font-size: 13px; }
+.center-t { text-align: center; font-size: 17px; }
+.btns2:has(> :nth-child(3)) { grid-template-columns: 1fr 1fr 1fr; }

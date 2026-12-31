@@ -1,5 +1,5 @@
 /* Diamenciki — działanie bez internetu. Zmień CACHE przy każdym wydaniu. */
-const CACHE = 'diamenciki-0.1.0';
+const CACHE = 'diamenciki-0.2.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/engine.js', 'js/gems.js', 'js/board.js', 'js/store.js', 'js/ui.js',
